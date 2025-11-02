@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mini Book Registry</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#94a3b8;
+      --accent:#60a5fa;
+      --accent-2:#7c3aed;
+      --glass: rgba(255,255,255,0.04);
+      --success:#10b981;
+      --danger:#ef4444;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{
+      height:100%;
+      margin:0;
+      background:linear-gradient(180deg,#071024 0%, #071827 60%);
+      color:#e6eef8;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    .wrap{
+      max-width:920px;
+      margin:36px auto;
+      padding:24px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    header{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:16px;
+    }
+    h1{ margin:0; font-size:20px; letter-spacing: -0.2px; }
+    p.lead{ margin:4px 0 18px; color:var(--muted); font-size:13px }
+    .layout{
+      display:grid;
+      grid-template-columns: 1fr 360px;
+      gap:20px;
+    }
+    /* Book list card */
+    .card{
+      background:var(--card);
+      border-radius:10px;
+      padding:16px;
+      border:1px solid rgba(255,255,255,0.02);
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+    }
+    thead th{
+      text-align:left;
+      font-size:12px;
+      color:var(--muted);
+      padding:10px 8px;
+      border-bottom:1px dashed rgba(255,255,255,0.03);
+      text-transform:uppercase;
+      letter-spacing:0.6px;
+    }
+    tbody td{
+      padding:10px 8px;
+      border-bottom:1px solid rgba(255,255,255,0.02);
+      font-size:14px;
+    }
+    tbody tr:hover{ background: rgba(255,255,255,0.01); }
+    .muted{ color:var(--muted); font-size:13px }
+    /* form */
+    form .field{ display:flex; flex-direction:column; margin-bottom:12px; }
+    label{ font-size:13px; margin-bottom:6px; color:var(--muted); }
+    input[type="text"], input[type="number"]{
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid rgba(255,255,255,0.04);
+      background:var(--glass);
+      color:inherit;
+      outline:none;
+      font-size:14px;
+    }
+    .actions{ display:flex; gap:8px; margin-top:8px; align-items:center; }
+    button{
+      padding:10px 14px;
+      border-radius:8px;
+      border:0;
+      cursor:pointer;
+      font-weight:600;
+    }
+    .btn-primary{
+      background: linear-gradient(90deg,var(--accent),var(--accent-2));
+      color:white;
+      box-shadow: 0 6px 18px rgba(96,165,250,0.12);
+    }
+    .btn-clear{
+      background:transparent;
+      color:var(--muted);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .status{
+      font-size:13px;
+      color:var(--muted);
+      margin-left:auto;
+    }
+    .note{ font-size:12px; color:var(--muted); margin-top:6px }
+    .empty{ text-align:center; padding:24px; color:var(--muted) }
+    @media (max-width:880px){
+      .layout{ grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" role="main">
+    <header>
+      <div>
+        <h1>Mini Book Registry</h1>
+        <p class="lead">Displays all registered books and lets you add new ones using the API endpoints <code>GET /books</code> and <code>POST /books</code>.</p>
+      </div>
+      <div class="status" id="api-status">Checking API...</div>
+    </header>
+
+    <div class="layout" style="margin-top:18px">
+      <!-- Book list -->
+      <section class="card" aria-labelledby="books-heading">
+        <h2 id="books-heading" style="margin:0 0 12px 0; font-size:16px">Registered Books</h2>
+        <div style="overflow:auto;">
+          <table aria-describedby="books-desc">
+            <thead>
+              <tr>
+                <th style="width:85px">book_id</th>
+                <th>title</th>
+                <th>author</th>
+                <th style="width:100px">price</th>
+              </tr>
+            </thead>
+            <tbody id="books-list">
+              <!-- JS inserts rows here -->
+            </tbody>
+          </table>
+        </div>
+        <div id="books-empty-note" class="empty" hidden>No books yet. Add one from the form.</div>
+        <p class="note" id="books-desc">Books shown in the table are fetched from <code>/books</code>. If the endpoint is unavailable, a local mock is used so you can test the UI.</p>
+      </section>
+
+      <!-- Add book form -->
+      <aside class="card" aria-labelledby="add-heading">
+        <h3 id="add-heading" style="margin:0 0 10px 0; font-size:15px">Add New Book</h3>
+        <form id="add-book-form" autocomplete="off">
+          <div class="field">
+            <label for="title">Title</label>
+            <input id="title" name="title" type="text" required placeholder="E.g. The Great Gatsby" />
+          </div>
+          <div class="field">
+            <label for="author">Author</label>
+            <input id="author" name="author" type="text" required placeholder="E.g. F. Scott Fitzgerald" />
+          </div>
+          <div class="field">
+            <label for="price">Price (in USD)</label>
+            <input id="price" name="price" type="number" step="0.01" min="0" required placeholder="E.g. 9.99" />
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="btn-primary">Add Book</button>
+            <button type="button" id="clear-btn" class="btn-clear">Clear</button>
+            <div id="form-message" class="muted" style="margin-left:8px"></div>
+          </div>
+        </form>
+
+        <div style="margin-top:12px" class="muted">
+          Note: this form sends JSON to <code>POST /books</code>. The API is expected to respond with the created book (including its <code>book_id</code>).
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Front-end logic to:
+     * - GET /books -> fetch list and render table
+     * - POST /books -> submit new book and append to table
+     * 
+     * If the /books endpoints are unreachable, the script falls back to a localStorage "mock" so the UI remains testable.
+     */
+
+    const API_BASE = ''; // empty means same origin. Change if your API is elsewhere, e.g. 'http://localhost:3000'
+    const GET_BOOKS = API_BASE + '/books';
+    const POST_BOOK = API_BASE + '/books';
+
+    const booksListEl = document.getElementById('books-list');
+    const emptyNote = document.getElementById('books-empty-note');
+    const apiStatusEl = document.getElementById('api-status');
+    const form = document.getElementById('add-book-form');
+    const formMessage = document.getElementById('form-message');
+    const clearBtn = document.getElementById('clear-btn');
+
+    // localStorage fallback keys
+    const LS_KEY = 'mini-book-registry';
+
+    // Helper: render array of books
+    function renderBooks(books) {
+      booksListEl.innerHTML = '';
+      if (!Array.isArray(books) || books.length === 0) {
+        emptyNote.hidden = false;
+        return;
+      }
+      emptyNote.hidden = true;
+      for (const b of books) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(b.book_id ?? '')}</td>
+          <td>${escapeHtml(b.title ?? '')}</td>
+          <td>${escapeHtml(b.author ?? '')}</td>
+          <td>${typeof b.price === 'number' ? b.price.toFixed(2) : escapeHtml(b.price ?? '')}</td>
+        `;
+        booksListEl.appendChild(tr);
+      }
+    }
+
+    // Escape for safety (simple)
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Try to fetch GET /books. If fails, use fallback.
+    async function loadBooks() {
+      try {
+        const resp = await fetch(GET_BOOKS, { method: 'GET', headers: { 'Accept': 'application/json' } });
+        if (!resp.ok) throw new Error('Non-OK response: ' + resp.status);
+        const data = await resp.json();
+        if (!Array.isArray(data)) throw new Error('Invalid response format (expected array).');
+        apiStatusEl.textContent = 'Using /books API (online)';
+        saveLocalMock(data); // update local cache
+        renderBooks(data);
+        return { source: 'api', books: data };
+      } catch (err) {
+        console.warn('GET /books failed:', err);
+        apiStatusEl.textContent = 'API unreachable — using local mock';
+        const local = loadLocalMock();
+        renderBooks(local);
+        return { source: 'local', books: local };
+      }
+    }
+
+    // Submit new book via POST /books. If API fails, save locally.
+    async function submitBook(book) {
+      try {
+        const resp = await fetch(POST_BOOK, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(book)
+        });
+        if (!resp.ok) throw new Error('Server returned ' + resp.status);
+        const created = await resp.json();
+        apiStatusEl.textContent = 'Using /books API (online)';
+        // update local cache for next loads
+        try {
+          const cached = loadLocalMock();
+          cached.push(created);
+          saveLocalMock(cached);
+        } catch (e) {}
+        return { success: true, book: created, source: 'api' };
+      } catch (err) {
+        console.warn('POST /books failed:', err);
+        // fallback: assign a local id and save to local mock
+        const local = loadLocalMock();
+        const nextId = generateLocalId(local);
+        const created = Object.assign({ book_id: nextId }, book);
+        local.push(created);
+        saveLocalMock(local);
+        apiStatusEl.textContent = 'API unreachable — saved locally';
+        return { success: true, book: created, source: 'local' };
+      }
+    }
+
+    function generateLocalId(list) {
+      const ids = list.map(x => Number(x.book_id)).filter(n => !Number.isNaN(n));
+      const max = ids.length ? Math.max(...ids) : 0;
+      return String(max + 1);
+    }
+
+    function loadLocalMock() {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) {
+        const seed = [
+          { book_id: "1", title: "Example Book", author: "Author A", price: 9.99 }
+        ];
+        saveLocalMock(seed);
+        return seed;
+      }
+      try {
+        return JSON.parse(raw);
+      } catch (e) {
+        console.warn('Failed to parse local storage, reinitializing', e);
+        const seed = [];
+        saveLocalMock(seed);
+        return seed;
+      }
+    }
+
+    function saveLocalMock(list) {
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(list));
+      } catch (e) {
+        console.warn('Failed saving to localStorage', e);
+      }
+    }
+
+    // Form handler
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      formMessage.textContent = '';
+      const title = form.title.value.trim();
+      const author = form.author.value.trim();
+      const priceVal = form.price.value;
+      if (!title || !author || priceVal === '') {
+        formMessage.style.color = '';
+        formMessage.textContent = 'Please fill all fields.';
+        return;
+      }
+      const price = Number(priceVal);
+      if (Number.isNaN(price) || price < 0) {
+        formMessage.style.color = 'var(--danger)';
+        formMessage.textContent = 'Price must be a valid non-negative number.';
+        return;
+      }
+
+      const payload = { title, author, price: Number(price.toFixed(2)) };
+
+      // optimistic UI: disable submit while sending
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = 'Adding...';
+
+      const result = await submitBook(payload);
+
+      btn.disabled = false;
+      btn.textContent = 'Add Book';
+
+      if (result && result.success) {
+        formMessage.style.color = 'var(--success)';
+        formMessage.textContent = 'Book added (' + result.source + ').';
+        // append row to table
+        const b = result.book;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(b.book_id ?? '')}</td>
+          <td>${escapeHtml(b.title ?? '')}</td>
+          <td>${escapeHtml(b.author ?? '')}</td>
+          <td>${typeof b.price === 'number' ? b.price.toFixed(2) : escapeHtml(b.price ?? '')}</td>
+        `;
+        // if previously empty, remove empty note
+        emptyNote.hidden = true;
+        booksListEl.appendChild(tr);
+
+        // clear form (but keep focus)
+        form.reset();
+        form.title.focus();
+      } else {
+        formMessage.style.color = 'var(--danger)';
+        formMessage.textContent = 'Failed to add book — see console.';
+      }
+
+      // clear message after a few seconds
+      setTimeout(()=>{ formMessage.textContent = ''; }, 3500);
+    });
+
+    clearBtn.addEventListener('click', () => form.reset());
+
+    // initial load
+    loadBooks();
+
+    /* Optional: expose helpers to window for debugging in developer console */
+    window.bookRegistry = {
+      loadBooks,
+      submitBook,
+      loadLocalMock,
+      saveLocalMock,
+    };
+  </script>
+</body>
+</html>
